@@ -1,0 +1,1569 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Облік продажів</title>
+    <!-- Підключення Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Шрифт Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #f8f7f4;
+            color: #1f2937;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Плавні переходи для рядків і кнопок */
+        .row-transition {
+            transition: background-color 0.2s ease, transform 0.1s ease;
+        }
+        /* Кастомний скролбар для таблиці на мобільних */
+        .table-scroll::-webkit-scrollbar {
+            height: 6px;
+        }
+        .table-scroll::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 999px;
+        }
+        .table-scroll::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 999px;
+        }
+        /* Анімація появи модального вікна та сповіщень */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.22s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased">
+
+    <!-- Верхня панель (Header) -->
+    <header class="bg-gradient-to-r from-amber-700 via-amber-600 to-orange-600 text-white shadow-md">
+        <div class="max-w-6xl mx-auto px-4 py-5 sm:px-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div class="flex items-center gap-3.5">
+                <div class="w-12 h-12 rounded-2xl bg-white/15 backdrop-blur-sm flex items-center justify-center shadow-inner shrink-0 text-2xl">
+                    🐟
+                </div>
+                <div>
+                    <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight leading-tight">
+                        Облік продажів
+                    </h1>
+                    <p class="text-amber-100 text-sm sm:text-base font-medium mt-0.5">
+                        Ціна за замовчуванням: <span class="font-bold text-white bg-white/20 px-2 py-0.5 rounded-lg">470 грн/кг</span>
+                    </p>
+                </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 self-start sm:self-center">
+                <!-- Лічильник зі зворотним рахунком -->
+                <div id="availableCounterBox" class="bg-white/15 backdrop-blur-sm border border-white/25 rounded-2xl px-4 py-2.5 flex items-center gap-3.5 shadow-sm">
+                    <div>
+                        <div class="text-[11px] uppercase tracking-wider font-semibold text-amber-100">
+                            доступно до замовлення
+                        </div>
+                        <div class="flex items-baseline gap-1.5">
+                            <span id="availableCountValue" class="text-2xl font-extrabold text-white leading-none">0</span>
+                            <span class="text-xs font-semibold text-amber-100">шт</span>
+                        </div>
+                    </div>
+                    <div class="h-8 w-px bg-white/25"></div>
+                    <label for="totalBatchInput" class="flex flex-col text-[11px] font-semibold text-amber-100">
+                        <span>Загальна партія (шт.)</span>
+                        <input id="totalBatchInput" type="number" min="0" step="1" value="100"
+                            class="mt-0.5 w-20 px-2 py-1 rounded-lg bg-white text-slate-900 font-bold text-xs outline-none focus:ring-2 focus:ring-amber-300">
+                    </label>
+                </div>
+
+                <button id="btnExportCsv" type="button"
+                    class="inline-flex items-center gap-2 bg-white text-amber-800 hover:bg-amber-50 active:scale-[0.98] font-semibold text-sm px-4 py-2.5 rounded-xl shadow-sm transition cursor-pointer">
+                    <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                    Експорт у CSV / Excel
+                </button>
+                <div class="inline-flex items-center gap-1.5">
+                    <button id="btnExportJson" type="button" title="Зберегти резервну копію (JSON)"
+                        class="inline-flex items-center gap-1.5 bg-white/15 hover:bg-white/25 border border-white/25 text-white font-semibold text-xs px-3 py-2.5 rounded-xl transition cursor-pointer">
+                        💾 Бекап
+                    </button>
+                    <label for="importJsonInput" title="Відновити з резервної копії (JSON)"
+                        class="inline-flex items-center gap-1.5 bg-white/15 hover:bg-white/25 border border-white/25 text-white font-semibold text-xs px-3 py-2.5 rounded-xl transition cursor-pointer">
+                        📂 Відновити
+                        <input id="importJsonInput" type="file" accept=".json,application/json" class="hidden">
+                    </label>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Основний контент -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6 sm:px-6 space-y-6">
+
+        <!-- Картки-підсумки -->
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4" aria-label="Підсумки продажів">
+            <!-- Оплачено -->
+            <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-emerald-200 flex flex-col justify-between">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs sm:text-sm font-semibold text-emerald-700 uppercase tracking-wide">Оплачено</span>
+                    <span class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-sm font-bold">✓</span>
+                </div>
+                <div class="mt-3">
+                    <div id="statPaidSum" class="text-xl sm:text-2xl font-extrabold text-emerald-700">0 грн</div>
+                    <div id="statPaidCount" class="text-xs text-slate-500 mt-0.5">0 замовлень</div>
+                </div>
+            </div>
+
+            <!-- Борг -->
+            <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-rose-200 flex flex-col justify-between">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs sm:text-sm font-semibold text-rose-700 uppercase tracking-wide">Борг</span>
+                    <span class="w-8 h-8 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center text-sm font-bold">!</span>
+                </div>
+                <div class="mt-3">
+                    <div id="statDebtSum" class="text-xl sm:text-2xl font-extrabold text-rose-600">0 грн</div>
+                    <div id="statDebtCount" class="text-xs text-slate-500 mt-0.5">0 замовлень</div>
+                </div>
+            </div>
+
+            <!-- Видано -->
+            <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-sky-200 flex flex-col justify-between">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs sm:text-sm font-semibold text-sky-700 uppercase tracking-wide">Видано</span>
+                    <span class="w-8 h-8 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center text-sm font-bold">📦</span>
+                </div>
+                <div class="mt-3">
+                    <div id="statIssuedSum" class="text-xl sm:text-2xl font-extrabold text-sky-700">0 грн</div>
+                    <div id="statIssuedCount" class="text-xs text-slate-500 mt-0.5">0 замовлень</div>
+                </div>
+            </div>
+
+            <!-- Усього / Вага -->
+            <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-amber-200 flex flex-col justify-between">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs sm:text-sm font-semibold text-amber-800 uppercase tracking-wide">Усього</span>
+                    <span class="w-8 h-8 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center text-sm font-bold">⚖️</span>
+                </div>
+                <div class="mt-3">
+                    <div id="statTotalWeight" class="text-xl sm:text-2xl font-extrabold text-slate-800">0.00 кг</div>
+                    <div id="statTotalOrders" class="text-xs text-slate-500 mt-0.5">0 замовлень • 0 шт</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Перемикач вкладок: Замовлення / База клієнтів -->
+        <div class="inline-flex bg-slate-200/70 p-1 rounded-2xl gap-1" role="tablist" aria-label="Розділи додатку">
+            <button type="button" id="tabOrders" data-tab="orders"
+                class="tab-btn px-5 py-2.5 rounded-xl text-sm font-bold transition cursor-pointer bg-white text-slate-900 shadow-sm">
+                📋 Замовлення
+            </button>
+            <button type="button" id="tabClients" data-tab="clients"
+                class="tab-btn px-5 py-2.5 rounded-xl text-sm font-bold transition cursor-pointer text-slate-600 hover:text-slate-900">
+                👥 База клієнтів <span id="clientsCountBadge" class="ml-1 text-xs font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">0</span>
+            </button>
+        </div>
+
+        <!-- Вкладка: Замовлення -->
+        <div id="ordersView" class="space-y-6">
+        <!-- Форма додавання / редагування замовлення -->
+        <section id="formSection" class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h2 id="formTitle" class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                    <span class="w-2.5 h-6 rounded-full bg-amber-500 inline-block"></span>
+                    Нове замовлення
+                </h2>
+                <button id="btnCancelEdit" type="button"
+                    class="hidden text-sm font-semibold text-slate-500 hover:text-slate-800 px-3 py-1.5 rounded-lg hover:bg-slate-100 transition cursor-pointer">
+                    Скасувати редагування
+                </button>
+            </div>
+
+            <form id="orderForm" class="space-y-4">
+                <input type="hidden" id="editId" value="">
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3.5 sm:gap-4">
+                    <!-- Ім'я клієнта -->
+                    <div class="lg:col-span-3 relative">
+                        <label for="clientName" class="block text-xs font-semibold text-slate-600 mb-1.5">
+                            Ім'я клієнта <span class="text-rose-500">*</span>
+                        </label>
+                        <input type="text" id="clientName" autocomplete="off" required placeholder="Наприклад: Олена Петренко"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-none text-sm font-medium transition">
+                        <!-- Випадаючий список автозаповнення -->
+                        <div id="clientAutocompleteList" class="hidden absolute z-30 left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-xl shadow-lg max-h-56 overflow-y-auto divide-y divide-slate-100"></div>
+                    </div>
+
+                    <!-- Телефон (необов'язково) -->
+                    <div class="lg:col-span-2">
+                        <label for="clientPhone" class="block text-xs font-semibold text-slate-600 mb-1.5">
+                            Телефон
+                        </label>
+                        <input type="tel" id="clientPhone" placeholder="+380..."
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-none text-sm font-medium transition">
+                    </div>
+
+                    <!-- Кількість (шт) -->
+                    <div class="lg:col-span-1">
+                        <label for="qtyPcs" class="block text-xs font-semibold text-slate-600 mb-1.5">
+                            К-сть (шт)
+                        </label>
+                        <input type="number" id="qtyPcs" min="0" step="1" placeholder="3"
+                            class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-none text-sm font-medium transition">
+                    </div>
+
+                    <!-- Вага (кг) -->
+                    <div class="lg:col-span-2">
+                        <label for="weightKg" class="block text-xs font-semibold text-slate-600 mb-1.5">
+                            Вага (кг)
+                        </label>
+                        <input type="number" id="weightKg" min="0" step="0.01" placeholder="0.00"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-none text-sm font-medium transition">
+                    </div>
+
+                    <!-- Ціна (грн/кг) -->
+                    <div class="lg:col-span-2">
+                        <label for="pricePerKg" class="block text-xs font-semibold text-slate-600 mb-1.5">
+                            Ціна (грн/кг)
+                        </label>
+                        <input type="number" id="pricePerKg" min="0" step="1" value="470"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-none text-sm font-medium transition">
+                    </div>
+
+                    <!-- Сума до сплати -->
+                    <div class="lg:col-span-2">
+                        <label for="totalSum" class="block text-xs font-semibold text-slate-600 mb-1.5 flex items-center justify-between">
+                            <span>Сума (грн)</span>
+                            <span id="autoCalcBadge" class="text-[11px] font-medium text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded">авто</span>
+                        </label>
+                        <input type="number" id="totalSum" min="0" step="0.01" placeholder="0"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-amber-300 bg-amber-50/40 focus:bg-white focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-none text-sm font-bold text-slate-900 transition">
+                    </div>
+                </div>
+
+                <!-- Статус замовлення + Кнопка збереження -->
+                <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pt-1">
+                    <div>
+                        <span class="block text-xs font-semibold text-slate-600 mb-1.5">Статус замовлення</span>
+                        <div class="inline-flex flex-wrap gap-2" role="radiogroup" aria-label="Вибір статусу">
+                            <button type="button" data-status="Оплачено"
+                                class="status-choice-btn px-4 py-2 rounded-xl text-sm font-semibold border transition cursor-pointer">
+                                ✓ Оплачено
+                            </button>
+                            <button type="button" data-status="Видано"
+                                class="status-choice-btn px-4 py-2 rounded-xl text-sm font-semibold border transition cursor-pointer">
+                                📦 Видано
+                            </button>
+                            <button type="button" data-status="Борг"
+                                class="status-choice-btn px-4 py-2 rounded-xl text-sm font-semibold border transition cursor-pointer">
+                                ! Борг
+                            </button>
+                        </div>
+                        <input type="hidden" id="orderStatus" value="Видано">
+                    </div>
+
+                    <button id="btnSubmitOrder" type="submit"
+                        class="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-amber-600 hover:bg-amber-700 active:scale-[0.98] text-white font-bold text-sm px-6 py-3 rounded-xl shadow-sm transition cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                        </svg>
+                        <span id="btnSubmitText">Додати замовлення</span>
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <!-- Пошук, фільтри та таблиця замовлень -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+            <!-- Панель пошуку і фільтрів -->
+            <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col gap-3">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                    <!-- Фільтри за статусом -->
+                    <div class="flex flex-wrap items-center gap-2" id="filterBar">
+                        <button type="button" data-filter="Всі"
+                            class="filter-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition cursor-pointer">
+                            Всі
+                        </button>
+                        <button type="button" data-filter="Видано"
+                            class="filter-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition cursor-pointer">
+                            Видано
+                        </button>
+                        <button type="button" data-filter="Оплачено"
+                            class="filter-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition cursor-pointer">
+                            Оплачено
+                        </button>
+                        <button type="button" data-filter="Борг"
+                            class="filter-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition cursor-pointer">
+                            Борг
+                        </button>
+                    </div>
+
+                    <!-- Пошук за ім'ям -->
+                    <div class="flex items-center gap-2 w-full md:w-auto">
+                        <div class="relative flex-1 md:w-64">
+                            <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 100-15 7.5 7.5 0 000 15z" />
+                            </svg>
+                            <input type="text" id="searchInput" placeholder="Пошук клієнта або телефону..."
+                                class="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-none text-sm transition">
+                        </div>
+                        <button type="button" id="btnClearHistory" title="Очистити всю історію замовлень"
+                            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition cursor-pointer shrink-0">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                            <span>Очистити історію</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Фільтр за датою -->
+                <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100" id="dateFilterBar">
+                    <span class="text-xs font-semibold text-slate-400 mr-1">Період:</span>
+                    <button type="button" data-date-filter="all" class="date-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer">Весь час</button>
+                    <button type="button" data-date-filter="today" class="date-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer">Сьогодні</button>
+                    <button type="button" data-date-filter="yesterday" class="date-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer">Вчора</button>
+                    <button type="button" data-date-filter="week" class="date-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer">7 днів</button>
+                </div>
+            </div>
+
+            <!-- Таблиця замовлень -->
+            <div class="overflow-x-auto table-scroll">
+                <table class="w-full text-left border-collapse min-w-[740px]">
+                    <thead>
+                        <tr class="bg-slate-50/90 border-b border-slate-200 text-xs font-bold text-slate-500 uppercase tracking-wider">
+                            <th class="py-3.5 px-4">Ім'я клієнта</th>
+                            <th class="py-3.5 px-3 text-center">Кількість (шт)</th>
+                            <th class="py-3.5 px-3 text-center">Вага (кг)</th>
+                            <th class="py-3.5 px-3 text-right">Ціна (грн/кг)</th>
+                            <th class="py-3.5 px-4 text-right">Сума (грн)</th>
+                            <th class="py-3.5 px-4 text-center">Статус (клік для зміни)</th>
+                            <th class="py-3.5 px-4 text-right">Дії</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ordersTableBody" class="divide-y divide-slate-200/70 text-sm">
+                        <!-- Рядки генеруються через JS -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Порожній стан -->
+            <div id="emptyState" class="hidden py-12 px-4 text-center">
+                <div class="text-4xl mb-2">📭</div>
+                <p class="text-slate-600 font-semibold">Замовлень за цим запитом немає</p>
+                <p class="text-slate-400 text-sm mt-1">Додайте нове замовлення вище або змініть фільтр пошуку.</p>
+            </div>
+        </section>
+        </div>
+
+        <!-- Вкладка: База клієнтів -->
+        <section id="clientsView" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+            <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                        <span class="w-2.5 h-6 rounded-full bg-amber-500 inline-block"></span>
+                        База клієнтів
+                    </h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Формується автоматично з усіх ваших замовлень. Натисніть «+ Замовлення», щоб швидко оформити нову покупку.</p>
+                </div>
+
+                <!-- Пошук у базі клієнтів -->
+                <div class="relative w-full md:w-72">
+                    <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 100-15 7.5 7.5 0 000 15z" />
+                    </svg>
+                    <input type="text" id="clientSearchInput" placeholder="Пошук клієнта в базі..."
+                        class="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-none text-sm transition">
+                </div>
+            </div>
+
+            <div class="overflow-x-auto table-scroll">
+                <table class="w-full text-left border-collapse min-w-[680px]">
+                    <thead>
+                        <tr class="bg-slate-50/90 border-b border-slate-200 text-xs font-bold text-slate-500 uppercase tracking-wider">
+                            <th class="py-3.5 px-4">Клієнт</th>
+                            <th class="py-3.5 px-3 text-center">Замовлень</th>
+                            <th class="py-3.5 px-3 text-center">Взято (шт / кг)</th>
+                            <th class="py-3.5 px-3 text-right">Оплачено</th>
+                            <th class="py-3.5 px-3 text-right">Борг</th>
+                            <th class="py-3.5 px-4 text-right">Дії</th>
+                        </tr>
+                    </thead>
+                    <tbody id="clientsTableBody" class="divide-y divide-slate-200/70 text-sm">
+                        <!-- Рядки клієнтів генеруються через JS -->
+                    </tbody>
+                </table>
+            </div>
+
+            <div id="clientsEmptyState" class="hidden py-12 px-4 text-center">
+                <div class="text-4xl mb-2">🔍</div>
+                <p class="text-slate-600 font-semibold">Клієнтів за цим запитом не знайдено</p>
+                <p class="text-slate-400 text-sm mt-1">Спробуйте інше ім'я або додайте перше замовлення.</p>
+            </div>
+        </section>
+    </main>
+
+    <!-- Футер -->
+    <footer class="max-w-6xl w-full mx-auto px-4 py-5 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400">
+        <span id="cloudStatusText" class="inline-flex items-center gap-1.5 font-medium text-slate-500">
+            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+            Підключення до хмарного збереження...
+        </span>
+        <span>Копчена ставрида • Облік продажів</span>
+    </footer>
+
+    <!-- Модальне вікно підтвердження видалення (замість confirm()) -->
+    <div id="deleteModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 animate-fade-in">
+            <h3 class="text-lg font-bold text-slate-800">Видалити замовлення?</h3>
+            <p id="deleteModalText" class="text-sm text-slate-600 mt-2">
+                Ви дійсно хочете видалити цей запис?
+            </p>
+            <div class="flex items-center justify-end gap-2.5 mt-6">
+                <button id="btnCancelDelete" type="button"
+                    class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition cursor-pointer">
+                    Скасувати
+                </button>
+                <button id="btnConfirmDelete" type="button"
+                    class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 transition cursor-pointer">
+                    Видалити
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальне вікно підтвердження очищення всієї історії -->
+    <div id="clearHistoryModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 animate-fade-in">
+            <h3 class="text-lg font-bold text-slate-800">Очистити всю історію?</h3>
+            <p class="text-sm text-slate-600 mt-2">
+                Усі замовлення буде безповоротно видалено з пам’яті цього браузера. За потреби спочатку зробіть експорт у CSV / Excel.
+            </p>
+            <div class="flex items-center justify-end gap-2.5 mt-6">
+                <button id="btnCancelClearHistory" type="button"
+                    class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition cursor-pointer">
+                    Скасувати
+                </button>
+                <button id="btnConfirmClearHistory" type="button"
+                    class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 transition cursor-pointer">
+                    Очистити все
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Спливаюче сповіщення (Toast) -->
+    <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-sm font-medium px-4 py-3 rounded-xl shadow-lg animate-fade-in"></div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Ключ для збереження у localStorage (резерв)
+        const STORAGE_KEY = 'stavryda_sales_orders_v1';
+        const BATCH_STORAGE_KEY = 'stavryda_total_batch_v1';
+        const DEFAULT_PRICE = 470;
+        const DEFAULT_BATCH = 100;
+        const STATUS_LIST = ['Видано', 'Оплачено', 'Борг'];
+
+        // Ініціалізація хмарного збереження
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        let ordersColRef = null;
+        let settingsDocRef = null;
+        const cloudStatusText = document.getElementById('cloudStatusText');
+
+        function setCloudStatus(text, colorClass) {
+            if (!cloudStatusText) return;
+            cloudStatusText.innerHTML = `<span class="w-2 h-2 rounded-full ${colorClass}"></span>${text}`;
+        }
+
+        async function initCloudSync() {
+            try {
+                if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+                    setCloudStatus('Збереження у пам’яті браузера', 'bg-slate-400');
+                    return;
+                }
+                const firebaseConfig = JSON.parse(__firebase_config);
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                currentUser = auth.currentUser;
+                if (!currentUser) {
+                    setCloudStatus('Не вдалося авторизуватись у хмарі', 'bg-rose-400');
+                    return;
+                }
+
+                ordersColRef = collection(db, 'artifacts', appId, 'users', currentUser.uid, 'orders');
+                settingsDocRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'settings', 'main');
+
+                // Підписка на замовлення в реальному часі
+                onSnapshot(ordersColRef, (snapshot) => {
+                    const cloudOrders = [];
+                    snapshot.forEach((docSnap) => {
+                        cloudOrders.push({ id: docSnap.id, ...docSnap.data() });
+                    });
+                    // Сортуємо за датою створення (новіші зверху)
+                    cloudOrders.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+                    orders = cloudOrders;
+                    renderAll();
+                    setCloudStatus('Хмарне збереження активне', 'bg-emerald-500');
+                }, (error) => {
+                    console.error('Помилка синхронізації замовлень:', error);
+                    setCloudStatus('Помилка хмарного збереження', 'bg-rose-500');
+                });
+
+                // Підписка на налаштування (загальна партія)
+                onSnapshot(settingsDocRef, (docSnap) => {
+                    if (docSnap.exists()) {
+                        const data = docSnap.data();
+                        if (typeof data.totalBatch === 'number' && data.totalBatch >= 0) {
+                            totalBatch = data.totalBatch;
+                            totalBatchInput.value = totalBatch;
+                            renderStats();
+                        }
+                    }
+                }, (error) => {
+                    console.error('Помилка синхронізації налаштувань:', error);
+                });
+            } catch (err) {
+                console.error('Помилка ініціалізації хмари:', err);
+                setCloudStatus('Працює локально (без хмари)', 'bg-amber-400');
+            }
+        }
+
+        async function saveOrderToCloud(order) {
+            if (!currentUser || !ordersColRef) return;
+            try {
+                await setDoc(doc(ordersColRef, order.id), order);
+            } catch (e) {
+                console.error('Помилка запису замовлення у хмару:', e);
+                showToast('⚠️ Не вдалося зберегти в хмару');
+            }
+        }
+
+        async function deleteOrderFromCloud(id) {
+            if (!currentUser || !ordersColRef) return;
+            try {
+                await deleteDoc(doc(ordersColRef, id));
+            } catch (e) {
+                console.error('Помилка видалення з хмари:', e);
+            }
+        }
+
+        async function saveBatchToCloud(val) {
+            if (!currentUser || !settingsDocRef) return;
+            try {
+                await setDoc(settingsDocRef, { totalBatch: val }, { merge: true });
+            } catch (e) {
+                console.error('Помилка збереження партії в хмару:', e);
+            }
+        }
+
+        // Стилі статусів замовлень
+        const STATUS_STYLES = {
+            'Оплачено': {
+                row: 'bg-emerald-50/40 hover:bg-emerald-50',
+                badge: 'bg-emerald-100 text-emerald-800 border-emerald-300 hover:bg-emerald-200',
+                choiceActive: 'bg-emerald-600 text-white border-emerald-600 shadow-sm',
+                choiceInactive: 'bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50'
+            },
+            'Видано': {
+                row: 'bg-sky-50/40 hover:bg-sky-50',
+                badge: 'bg-sky-100 text-sky-800 border-sky-300 hover:bg-sky-200',
+                choiceActive: 'bg-sky-600 text-white border-sky-600 shadow-sm',
+                choiceInactive: 'bg-white text-sky-700 border-sky-200 hover:bg-sky-50'
+            },
+            'Борг': {
+                row: 'bg-rose-50/50 hover:bg-rose-50',
+                badge: 'bg-rose-100 text-rose-800 border-rose-300 hover:bg-rose-200',
+                choiceActive: 'bg-rose-600 text-white border-rose-600 shadow-sm',
+                choiceInactive: 'bg-white text-rose-700 border-rose-200 hover:bg-rose-50'
+            }
+        };
+
+        // Початкові демо-записи (якщо список порожній)
+        const DEMO_ORDERS = [];
+
+        // Перевірка доступності localStorage
+        function isStorageAvailable() {
+            try {
+                const testKey = '__stavryda_test__';
+                localStorage.setItem(testKey, '1');
+                localStorage.removeItem(testKey);
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        // Стан додатку
+        let orders = [];
+        let totalBatch = DEFAULT_BATCH;
+        let activeTab = 'orders';
+        let activeFilter = 'Всі';
+        let activeDateFilter = 'all';
+        let searchQuery = '';
+        let clientSearchQuery = '';
+        let manualSumOverride = false;
+        let pendingDeleteId = null;
+
+        // Посилання на DOM-елементи
+        const orderForm = document.getElementById('orderForm');
+        const editIdInput = document.getElementById('editId');
+        const clientNameInput = document.getElementById('clientName');
+        const clientPhoneInput = document.getElementById('clientPhone');
+        const qtyPcsInput = document.getElementById('qtyPcs');
+        const weightKgInput = document.getElementById('weightKg');
+        const pricePerKgInput = document.getElementById('pricePerKg');
+        const totalSumInput = document.getElementById('totalSum');
+        const orderStatusInput = document.getElementById('orderStatus');
+        const autoCalcBadge = document.getElementById('autoCalcBadge');
+        const formTitle = document.getElementById('formTitle');
+        const btnSubmitText = document.getElementById('btnSubmitText');
+        const btnCancelEdit = document.getElementById('btnCancelEdit');
+
+        const ordersTableBody = document.getElementById('ordersTableBody');
+        const emptyState = document.getElementById('emptyState');
+        const searchInput = document.getElementById('searchInput');
+
+        const tabOrders = document.getElementById('tabOrders');
+        const tabClients = document.getElementById('tabClients');
+        const ordersView = document.getElementById('ordersView');
+        const clientsView = document.getElementById('clientsView');
+        const clientsCountBadge = document.getElementById('clientsCountBadge');
+        const clientSearchInput = document.getElementById('clientSearchInput');
+        const clientsTableBody = document.getElementById('clientsTableBody');
+        const clientsEmptyState = document.getElementById('clientsEmptyState');
+        const clientAutocompleteList = document.getElementById('clientAutocompleteList');
+
+        const totalBatchInput = document.getElementById('totalBatchInput');
+        const availableCountValue = document.getElementById('availableCountValue');
+        const availableCounterBox = document.getElementById('availableCounterBox');
+
+        const btnExportCsv = document.getElementById('btnExportCsv');
+        const btnExportJson = document.getElementById('btnExportJson');
+        const importJsonInput = document.getElementById('importJsonInput');
+
+        const deleteModal = document.getElementById('deleteModal');
+        const deleteModalText = document.getElementById('deleteModalText');
+        const btnCancelDelete = document.getElementById('btnCancelDelete');
+        const btnConfirmDelete = document.getElementById('btnConfirmDelete');
+
+        const btnClearHistory = document.getElementById('btnClearHistory');
+        const clearHistoryModal = document.getElementById('clearHistoryModal');
+        const btnCancelClearHistory = document.getElementById('btnCancelClearHistory');
+        const btnConfirmClearHistory = document.getElementById('btnConfirmClearHistory');
+
+        const toastEl = document.getElementById('toast');
+
+        function loadOrders() {
+            try {
+                if (isStorageAvailable()) {
+                    const raw = localStorage.getItem(STORAGE_KEY);
+                    if (raw !== null) {
+                        const parsed = JSON.parse(raw);
+                        orders = Array.isArray(parsed) ? parsed : [];
+                        return;
+                    }
+                }
+                // Резервне відновлення з window.name (якщо localStorage заблокований)
+                if (window.name && window.name.startsWith('STAVRYDA_STATE:')) {
+                    const parsed = JSON.parse(window.name.slice('STAVRYDA_STATE:'.length));
+                    if (Array.isArray(parsed.orders)) {
+                        orders = parsed.orders;
+                        if (typeof parsed.totalBatch === 'number') totalBatch = parsed.totalBatch;
+                        return;
+                    }
+                }
+                orders = [...DEMO_ORDERS];
+                saveOrders();
+            } catch (e) {
+                console.error('Помилка читання localStorage:', e);
+                orders = [...DEMO_ORDERS];
+            }
+        }
+
+        // Збереження даних у localStorage
+        function saveOrders() {
+            try {
+                const serialized = JSON.stringify(orders);
+                if (isStorageAvailable()) {
+                    localStorage.setItem(STORAGE_KEY, serialized);
+                } else {
+                    showToast('⚠️ Браузер блокує збереження! Використовуйте кнопку «Бекап»');
+                }
+                // Дублюємо у window.name як тимчасовий резерв для прев'ю
+                window.name = 'STAVRYDA_STATE:' + JSON.stringify({ orders, totalBatch });
+            } catch (e) {
+                console.error('Помилка збереження у localStorage:', e);
+                showToast('⚠️ Не вдалося зберегти дані. Натисніть «Бекап»');
+            }
+        }
+
+        // Завантаження та збереження загальної партії (шт.)
+        function loadTotalBatch() {
+            try {
+                if (isStorageAvailable()) {
+                    const raw = localStorage.getItem(BATCH_STORAGE_KEY);
+                    const parsed = raw !== null ? parseInt(raw, 10) : totalBatch;
+                    totalBatch = Number.isFinite(parsed) && parsed >= 0 ? parsed : DEFAULT_BATCH;
+                }
+            } catch (e) {
+                totalBatch = DEFAULT_BATCH;
+            }
+            totalBatchInput.value = totalBatch;
+        }
+
+        function saveTotalBatch() {
+            try {
+                if (isStorageAvailable()) {
+                    localStorage.setItem(BATCH_STORAGE_KEY, String(totalBatch));
+                }
+                window.name = 'STAVRYDA_STATE:' + JSON.stringify({ orders, totalBatch });
+                saveBatchToCloud(totalBatch);
+            } catch (e) {
+                console.error('Помилка збереження партії у localStorage:', e);
+            }
+        }
+
+        // Показ сповіщення (toast)
+        let toastTimer = null;
+        function showToast(message) {
+            toastEl.textContent = message;
+            toastEl.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toastEl.classList.add('hidden');
+            }, 2600);
+        }
+
+        // Форматування суми в гривнях
+        function formatMoney(value) {
+            const num = Number(value) || 0;
+            return num.toLocaleString('uk-UA', {
+                minimumFractionDigits: num % 1 === 0 ? 0 : 2,
+                maximumFractionDigits: 2
+            }) + ' грн';
+        }
+
+        // Автоматичний розрахунок суми (Вага × Ціна)
+        function autoCalculateSum() {
+            if (manualSumOverride) return;
+            const weight = parseFloat(weightKgInput.value) || 0;
+            const price = parseFloat(pricePerKgInput.value) || 0;
+            const sum = Math.round(weight * price * 100) / 100;
+            totalSumInput.value = sum > 0 ? sum : '';
+        }
+
+        // Оновлення вигляду кнопок вибору статусу у формі
+        function updateStatusChoiceButtons() {
+            const current = orderStatusInput.value;
+            document.querySelectorAll('.status-choice-btn').forEach(btn => {
+                const st = btn.dataset.status;
+                const styles = STATUS_STYLES[st];
+                btn.className = 'status-choice-btn px-4 py-2 rounded-xl text-sm font-semibold border transition cursor-pointer ' +
+                    (st === current ? styles.choiceActive : styles.choiceInactive);
+            });
+        }
+
+        // Оновлення вигляду кнопок фільтрів
+        function updateFilterButtons() {
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                const f = btn.dataset.filter;
+                const isActive = f === activeFilter;
+                let cls = 'filter-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition cursor-pointer border ';
+                if (isActive) {
+                    if (f === 'Оплачено') cls += 'bg-emerald-600 text-white border-emerald-600 shadow-sm';
+                    else if (f === 'Видано') cls += 'bg-sky-600 text-white border-sky-600 shadow-sm';
+                    else if (f === 'Борг') cls += 'bg-rose-600 text-white border-rose-600 shadow-sm';
+                    else cls += 'bg-amber-600 text-white border-amber-600 shadow-sm';
+                } else {
+                    cls += 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100';
+                }
+                btn.className = cls;
+            });
+
+            document.querySelectorAll('.date-filter-btn').forEach(btn => {
+                const isActive = btn.dataset.dateFilter === activeDateFilter;
+                btn.className = 'date-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer border ' +
+                    (isActive
+                        ? 'bg-slate-800 text-white border-slate-800'
+                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100');
+            });
+        }
+
+        // Форматування дати замовлення
+        function formatOrderDate(iso) {
+            if (!iso) return '';
+            const d = new Date(iso);
+            if (isNaN(d.getTime())) return '';
+            return d.toLocaleDateString('uk-UA', { day: '2-digit', month: '2-digit', year: '2-digit' }) +
+                ' ' + d.toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' });
+        }
+
+        // Перевірка відповідності фільтру дати
+        function matchesDateFilter(iso) {
+            if (activeDateFilter === 'all') return true;
+            if (!iso) return false;
+            const d = new Date(iso);
+            if (isNaN(d.getTime())) return false;
+            const now = new Date();
+            const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            if (activeDateFilter === 'today') return d >= startOfToday;
+            if (activeDateFilter === 'yesterday') {
+                const startOfYesterday = new Date(startOfToday);
+                startOfYesterday.setDate(startOfYesterday.getDate() - 1);
+                return d >= startOfYesterday && d < startOfToday;
+            }
+            if (activeDateFilter === 'week') {
+                const weekAgo = new Date(startOfToday);
+                weekAgo.setDate(weekAgo.getDate() - 6);
+                return d >= weekAgo;
+            }
+            return true;
+        }
+
+        // Очищення телефону для посилань tel / viber / telegram
+        function normalizePhone(phone) {
+            const digits = String(phone || '').replace(/[^\d+]/g, '');
+            if (!digits) return '';
+            if (digits.startsWith('+')) return digits;
+            if (digits.startsWith('380')) return '+' + digits;
+            if (digits.startsWith('0')) return '+38' + digits;
+            return digits;
+        }
+
+        function renderContactLinks(phone) {
+            const norm = normalizePhone(phone);
+            if (!norm) return '';
+            const cleanDigits = norm.replace(/\+/g, '');
+            return `
+                <div class="inline-flex items-center gap-1 mt-1">
+                    <a href="tel:${norm}" title="Зателефонувати" class="text-[11px] font-medium text-slate-500 hover:text-amber-700 underline decoration-dotted">${escapeHtml(phone)}</a>
+                    <a href="viber://chat?number=%2B${cleanDigits}" title="Написати у Viber" class="px-1.5 py-0.5 rounded bg-violet-100 text-violet-700 hover:bg-violet-200 text-[10px] font-bold">V</a>
+                    <a href="https://t.me/+${cleanDigits}" target="_blank" rel="noopener" title="Написати у Telegram" class="px-1.5 py-0.5 rounded bg-sky-100 text-sky-700 hover:bg-sky-200 text-[10px] font-bold">T</a>
+                </div>
+            `;
+        }
+
+        // Оновлення карток-підсумків
+        function renderStats() {
+            let paidSum = 0, paidCount = 0;
+            let debtSum = 0, debtCount = 0;
+            let issuedSum = 0, issuedCount = 0;
+            let totalWeight = 0, totalPcs = 0;
+
+            orders.forEach(o => {
+                const sum = Number(o.totalSum) || 0;
+                const w = Number(o.weightKg) || 0;
+                const pcs = Number(o.qtyPcs) || 0;
+                totalWeight += w;
+                totalPcs += pcs;
+
+                if (o.status === 'Оплачено') {
+                    paidSum += sum;
+                    paidCount++;
+                } else if (o.status === 'Борг') {
+                    debtSum += sum;
+                    debtCount++;
+                } else {
+                    issuedSum += sum;
+                    issuedCount++;
+                }
+            });
+
+            document.getElementById('statPaidSum').textContent = formatMoney(paidSum);
+            document.getElementById('statPaidCount').textContent = `${paidCount} зам.`;
+
+            document.getElementById('statDebtSum').textContent = formatMoney(debtSum);
+            document.getElementById('statDebtCount').textContent = `${debtCount} зам.`;
+
+            document.getElementById('statIssuedSum').textContent = formatMoney(issuedSum);
+            document.getElementById('statIssuedCount').textContent = `${issuedCount} зам.`;
+
+            document.getElementById('statTotalWeight').textContent = `${totalWeight.toFixed(2)} кг`;
+            document.getElementById('statTotalOrders').textContent = `${orders.length} зам. • ${totalPcs} шт`;
+
+            // Оновлення лічильника зворотного відліку "доступно до замовлення"
+            const remaining = totalBatch - totalPcs;
+            availableCountValue.textContent = remaining;
+
+            availableCounterBox.classList.remove(
+                'bg-white/15', 'border-white/25',
+                'bg-amber-500/35', 'border-amber-200',
+                'bg-rose-600/80', 'border-rose-300'
+            );
+            if (remaining <= 0) {
+                availableCounterBox.classList.add('bg-rose-600/80', 'border-rose-300');
+            } else if (totalBatch > 0 && remaining <= Math.max(5, Math.ceil(totalBatch * 0.15))) {
+                availableCounterBox.classList.add('bg-amber-500/35', 'border-amber-200');
+            } else {
+                availableCounterBox.classList.add('bg-white/15', 'border-white/25');
+            }
+        }
+
+        // Безпечне екранування HTML
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // Рендер таблиці замовлень
+        function renderTable() {
+            const q = searchQuery.trim().toLowerCase();
+            const filtered = orders.filter(o => {
+                const matchesFilter = activeFilter === 'Всі' || o.status === activeFilter;
+                const matchesSearch = !q || o.clientName.toLowerCase().includes(q) || String(o.clientPhone || '').toLowerCase().includes(q);
+                const matchesDate = matchesDateFilter(o.createdAt);
+                return matchesFilter && matchesSearch && matchesDate;
+            });
+
+            if (filtered.length === 0) {
+                ordersTableBody.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            ordersTableBody.innerHTML = filtered.map(o => {
+                const style = STATUS_STYLES[o.status] || STATUS_STYLES['Видано'];
+                const icon = o.status === 'Оплачено' ? '✓ ' : (o.status === 'Борг' ? '! ' : '📦 ');
+                const dateStr = formatOrderDate(o.createdAt);
+                return `
+                    <tr class="row-transition ${style.row}">
+                        <td class="py-3.5 px-4 whitespace-nowrap">
+                            <div class="font-semibold text-slate-800">${escapeHtml(o.clientName)}</div>
+                            ${dateStr ? `<div class="text-[11px] text-slate-400 mt-0.5">${dateStr}</div>` : ''}
+                            ${o.clientPhone ? renderContactLinks(o.clientPhone) : ''}
+                        </td>
+                        <td class="py-3.5 px-3 text-center text-slate-700 font-medium">
+                            ${o.qtyPcs ? o.qtyPcs + ' шт' : '—'}
+                        </td>
+                        <td class="py-3.5 px-3 text-center text-slate-700 font-medium">
+                            ${Number(o.weightKg) > 0 ? Number(o.weightKg).toFixed(2) + ' кг' : '—'}
+                        </td>
+                        <td class="py-3.5 px-3 text-right text-slate-600">
+                            ${Number(o.pricePerKg).toFixed(0)} грн
+                        </td>
+                        <td class="py-3.5 px-4 text-right font-bold text-slate-900 whitespace-nowrap">
+                            ${formatMoney(o.totalSum)}
+                        </td>
+                        <td class="py-3.5 px-4 text-center whitespace-nowrap">
+                            <button type="button" onclick="cycleOrderStatus('${o.id}')" title="Натисніть, щоб змінити статус"
+                                class="inline-flex items-center px-3 py-1.5 rounded-full text-xs font-bold border transition active:scale-95 cursor-pointer ${style.badge}">
+                                ${icon}${o.status}
+                            </button>
+                        </td>
+                        <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                            <div class="inline-flex items-center gap-1">
+                                <button type="button" onclick="copyOrderReceipt('${o.id}')" title="Копіювати повідомлення для клієнта"
+                                    class="p-2 rounded-lg text-slate-600 hover:text-emerald-700 hover:bg-emerald-100/70 transition cursor-pointer">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+                                    </svg>
+                                </button>
+                                <button type="button" onclick="startEditOrder('${o.id}')" title="Редагувати"
+                                    class="p-2 rounded-lg text-slate-600 hover:text-amber-700 hover:bg-amber-100/70 transition cursor-pointer">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                    </svg>
+                                </button>
+                                <button type="button" onclick="openDeleteModal('${o.id}')" title="Видалити"
+                                    class="p-2 rounded-lg text-slate-600 hover:text-rose-700 hover:bg-rose-100/70 transition cursor-pointer">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                    </svg>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // Повне оновлення інтерфейсу
+        function renderAll() {
+            renderStats();
+            renderTable();
+            renderClients();
+            updateFilterButtons();
+            updateStatusChoiceButtons();
+        }
+
+        // Формування та рендер бази клієнтів з усіх замовлень
+        function getClientsSummary() {
+            const map = new Map();
+            orders.forEach(o => {
+                const name = String(o.clientName || '').trim();
+                if (!name) return;
+                const key = name.toLowerCase();
+                if (!map.has(key)) {
+                    map.set(key, {
+                        name,
+                        phone: o.clientPhone || '',
+                        ordersCount: 0,
+                        totalPcs: 0,
+                        totalWeight: 0,
+                        paidSum: 0,
+                        debtSum: 0
+                    });
+                }
+                const c = map.get(key);
+                if (!c.phone && o.clientPhone) c.phone = o.clientPhone;
+                c.ordersCount += 1;
+                c.totalPcs += Number(o.qtyPcs) || 0;
+                c.totalWeight += Number(o.weightKg) || 0;
+                const sum = Number(o.totalSum) || 0;
+                if (o.status === 'Оплачено') c.paidSum += sum;
+                if (o.status === 'Борг') c.debtSum += sum;
+            });
+            return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name, 'uk'));
+        }
+
+        function renderClients() {
+            const allClients = getClientsSummary();
+            clientsCountBadge.textContent = allClients.length;
+
+            const q = clientSearchQuery.trim().toLowerCase();
+            const filtered = allClients.filter(c => !q || c.name.toLowerCase().includes(q) || String(c.phone || '').toLowerCase().includes(q));
+
+            if (filtered.length === 0) {
+                clientsTableBody.innerHTML = '';
+                clientsEmptyState.classList.remove('hidden');
+                return;
+            }
+
+            clientsEmptyState.classList.add('hidden');
+            clientsTableBody.innerHTML = filtered.map(c => {
+                const encodedName = escapeHtml(c.name).replace(/'/g, '&#39;');
+                const hasDebt = c.debtSum > 0;
+                return `
+                    <tr class="row-transition ${hasDebt ? 'bg-rose-50/40 hover:bg-rose-50' : 'hover:bg-slate-50'}">
+                        <td class="py-3.5 px-4 whitespace-nowrap">
+                            <div class="font-bold text-slate-800">${escapeHtml(c.name)}</div>
+                            ${c.phone ? renderContactLinks(c.phone) : ''}
+                        </td>
+                        <td class="py-3.5 px-3 text-center text-slate-700 font-medium">
+                            ${c.ordersCount}
+                        </td>
+                        <td class="py-3.5 px-3 text-center text-slate-700 font-medium whitespace-nowrap">
+                            ${c.totalPcs} шт • ${c.totalWeight.toFixed(2)} кг
+                        </td>
+                        <td class="py-3.5 px-3 text-right font-semibold text-emerald-700 whitespace-nowrap">
+                            ${formatMoney(c.paidSum)}
+                        </td>
+                        <td class="py-3.5 px-3 text-right font-bold whitespace-nowrap ${hasDebt ? 'text-rose-600' : 'text-slate-400'}">
+                            ${hasDebt ? formatMoney(c.debtSum) : '—'}
+                        </td>
+                        <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                            <div class="inline-flex items-center gap-1.5">
+                                <button type="button" onclick="quickOrderForClient('${encodedName}')"
+                                    class="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-100 text-amber-800 hover:bg-amber-200 transition cursor-pointer">
+                                    + Замовлення
+                                </button>
+                                <button type="button" onclick="filterOrdersByClient('${encodedName}')"
+                                    class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer">
+                                    Історія
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // Автозаповнення форми замовлення за першими літерами імені/прізвища
+        function hideAutocomplete() {
+            clientAutocompleteList.classList.add('hidden');
+        }
+
+        function fillFormWithClient(name) {
+            clientNameInput.value = name;
+            hideAutocomplete();
+
+            // Знаходимо останнє замовлення цього клієнта, щоб підставити звичні параметри
+            const key = name.trim().toLowerCase();
+            const lastOrder = orders.find(o => String(o.clientName || '').trim().toLowerCase() === key);
+            if (lastOrder) {
+                clientPhoneInput.value = lastOrder.clientPhone || '';
+                qtyPcsInput.value = lastOrder.qtyPcs || '';
+                weightKgInput.value = lastOrder.weightKg || '';
+                pricePerKgInput.value = lastOrder.pricePerKg || DEFAULT_PRICE;
+                manualSumOverride = false;
+                autoCalcBadge.textContent = 'авто';
+                autoCalculateSum();
+                showToast(`Підставлено дані з останнього замовлення «${name}»`);
+            }
+            qtyPcsInput.focus();
+        }
+
+        function renderClientAutocomplete(query) {
+            const q = query.trim().toLowerCase();
+            if (!q) {
+                hideAutocomplete();
+                return;
+            }
+
+            const allClients = getClientsSummary();
+            const matches = allClients.filter(c => {
+                const full = c.name.toLowerCase();
+                if (full.startsWith(q)) return true;
+                // Пошук за першими літерами будь-якого слова (імені або прізвища)
+                const words = full.split(/\s+/);
+                return words.some(w => w.startsWith(q));
+            }).slice(0, 6);
+
+            if (matches.length === 0) {
+                hideAutocomplete();
+                return;
+            }
+
+            clientAutocompleteList.innerHTML = matches.map(c => {
+                const lastOrder = orders.find(o => String(o.clientName || '').trim().toLowerCase() === c.name.toLowerCase());
+                const meta = lastOrder
+                    ? `${lastOrder.qtyPcs ? lastOrder.qtyPcs + ' шт' : ''}${lastOrder.qtyPcs && lastOrder.weightKg ? ' • ' : ''}${lastOrder.weightKg ? Number(lastOrder.weightKg).toFixed(2) + ' кг' : ''}`
+                    : `${c.ordersCount} зам.`;
+                const safeName = escapeHtml(c.name).replace(/'/g, '&#39;');
+                return `
+                    <button type="button" data-client="${safeName}"
+                        class="autocomplete-item w-full text-left px-3.5 py-2.5 hover:bg-amber-50 transition flex items-center justify-between gap-2 cursor-pointer">
+                        <span class="font-semibold text-sm text-slate-800 truncate">${escapeHtml(c.name)}</span>
+                        <span class="text-xs font-medium text-slate-500 shrink-0">${meta}</span>
+                    </button>
+                `;
+            }).join('');
+
+            clientAutocompleteList.querySelectorAll('.autocomplete-item').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    fillFormWithClient(btn.dataset.client);
+                });
+            });
+
+            clientAutocompleteList.classList.remove('hidden');
+        }
+
+        // Перемикання між вкладками "Замовлення" та "База клієнтів"
+        function switchTab(tab) {
+            activeTab = tab;
+            const isOrders = tab === 'orders';
+            ordersView.classList.toggle('hidden', !isOrders);
+            clientsView.classList.toggle('hidden', isOrders);
+
+            tabOrders.className = 'tab-btn px-5 py-2.5 rounded-xl text-sm font-bold transition cursor-pointer ' +
+                (isOrders ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900');
+            tabClients.className = 'tab-btn px-5 py-2.5 rounded-xl text-sm font-bold transition cursor-pointer ' +
+                (!isOrders ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900');
+        }
+
+        window.quickOrderForClient = function(name) {
+            resetForm();
+            switchTab('orders');
+            fillFormWithClient(name);
+            document.getElementById('formSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        };
+
+        window.filterOrdersByClient = function(name) {
+            searchQuery = name;
+            searchInput.value = name;
+            activeFilter = 'Всі';
+            activeDateFilter = 'all';
+            switchTab('orders');
+            renderAll();
+        };
+
+        window.cycleOrderStatus = function(id) {
+            const idx = orders.findIndex(o => o.id === id);
+            if (idx === -1) return;
+            const currentIdx = STATUS_LIST.indexOf(orders[idx].status);
+            const nextStatus = STATUS_LIST[(currentIdx + 1) % STATUS_LIST.length];
+            orders[idx].status = nextStatus;
+            saveOrders();
+            saveOrderToCloud(orders[idx]);
+            renderAll();
+            showToast(`Статус змінено на «${nextStatus}»`);
+        };
+
+        // Копіювання готового чек-повідомлення для клієнта
+        window.copyOrderReceipt = function(id) {
+            const o = orders.find(item => item.id === id);
+            if (!o) return;
+            const details = [];
+            if (o.qtyPcs) details.push(`${o.qtyPcs} шт`);
+            if (Number(o.weightKg) > 0) details.push(`${Number(o.weightKg).toFixed(2)} кг`);
+            const detailsStr = details.length ? ` (${details.join(', ')})` : '';
+            const text = `Вітаю, ${o.clientName}! Ваше замовлення: ставрида${detailsStr} — ${formatMoney(o.totalSum)}. Статус: ${o.status}.`;
+
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+                showToast('Повідомлення скопійовано!');
+            } catch (err) {
+                showToast('Не вдалося скопіювати текст');
+            }
+            document.body.removeChild(ta);
+        };
+
+        // Почати редагування замовлення
+        window.startEditOrder = function(id) {
+            const order = orders.find(o => o.id === id);
+            if (!order) return;
+            editIdInput.value = order.id;
+            clientNameInput.value = order.clientName;
+            clientPhoneInput.value = order.clientPhone || '';
+            qtyPcsInput.value = order.qtyPcs || '';
+            weightKgInput.value = order.weightKg || '';
+            pricePerKgInput.value = order.pricePerKg || DEFAULT_PRICE;
+            totalSumInput.value = order.totalSum || '';
+            orderStatusInput.value = order.status;
+            manualSumOverride = true;
+            autoCalcBadge.textContent = 'вручну';
+
+            formTitle.innerHTML = '<span class="w-2.5 h-6 rounded-full bg-sky-500 inline-block"></span> Редагування замовлення';
+            btnSubmitText.textContent = 'Зберегти зміни';
+            btnCancelEdit.classList.remove('hidden');
+            updateStatusChoiceButtons();
+
+            document.getElementById('formSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            clientNameInput.focus();
+        };
+
+        // Скидання форми до стану нового замовлення
+        function resetForm() {
+            orderForm.reset();
+            editIdInput.value = '';
+            pricePerKgInput.value = DEFAULT_PRICE;
+            orderStatusInput.value = 'Видано';
+            manualSumOverride = false;
+            autoCalcBadge.textContent = 'авто';
+            formTitle.innerHTML = '<span class="w-2.5 h-6 rounded-full bg-amber-500 inline-block"></span> Нове замовлення';
+            btnSubmitText.textContent = 'Додати замовлення';
+            btnCancelEdit.classList.add('hidden');
+            updateStatusChoiceButtons();
+        }
+
+        // Відкрити модальне вікно видалення
+        window.openDeleteModal = function(id) {
+            const order = orders.find(o => o.id === id);
+            if (!order) return;
+            pendingDeleteId = id;
+            deleteModalText.textContent = `Ви дійсно хочете видалити замовлення клієнта «${order.clientName}» (${formatMoney(order.totalSum)})?`;
+            deleteModal.classList.remove('hidden');
+        };
+
+        // Закрити модальне вікно видалення
+        function closeDeleteModal() {
+            pendingDeleteId = null;
+            deleteModal.classList.add('hidden');
+        }
+
+        // Експорт у CSV з UTF-8 BOM (щоб коректно відкривався в Excel)
+        function exportToCsv() {
+            if (orders.length === 0) {
+                showToast('Немає даних для експорту');
+                return;
+            }
+            const headers = ["Ім'я клієнта", "Телефон", "Дата", "Кількість (шт)", "Вага (кг)", "Ціна (грн/кг)", "Сума до сплати (грн)", "Статус"];
+            const rows = orders.map(o => [
+                `"${String(o.clientName).replace(/"/g, '""')}"`,
+                `"${String(o.clientPhone || '').replace(/"/g, '""')}"`,
+                `"${formatOrderDate(o.createdAt)}"`,
+                o.qtyPcs || 0,
+                String(Number(o.weightKg) || 0).replace('.', ','),
+                Number(o.pricePerKg) || 0,
+                String(Number(o.totalSum) || 0).replace('.', ','),
+                `"${o.status}"`
+            ]);
+
+            const csvContent = '\uFEFF' + [headers.join(';'), ...rows.map(r => r.join(';'))].join('\r\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            const today = new Date().toISOString().slice(0, 10);
+            link.setAttribute('href', url);
+            link.setAttribute('download', `stavryda_sales_${today}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            showToast('Файл CSV успішно завантажено');
+        }
+
+        // Експорт та імпорт резервної копії (JSON)
+        function exportToJson() {
+            const payload = {
+                version: 1,
+                exportedAt: new Date().toISOString(),
+                totalBatch,
+                orders
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            const today = new Date().toISOString().slice(0, 10);
+            link.setAttribute('href', url);
+            link.setAttribute('download', `stavryda_backup_${today}.json`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            showToast('Резервну копію JSON збережено');
+        }
+
+        function handleImportJson(e) {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                try {
+                    const data = JSON.parse(String(reader.result));
+                    const importedOrders = Array.isArray(data) ? data : data.orders;
+                    if (!Array.isArray(importedOrders)) {
+                        showToast('Неправильний формат файлу бекапу');
+                        return;
+                    }
+                    orders = importedOrders;
+                    if (typeof data.totalBatch === 'number' && data.totalBatch >= 0) {
+                        totalBatch = data.totalBatch;
+                        totalBatchInput.value = totalBatch;
+                        saveTotalBatch();
+                    }
+                    saveOrders();
+                    orders.forEach(o => saveOrderToCloud(o));
+                    resetForm();
+                    renderAll();
+                    showToast(`Відновлено ${orders.length} замовлень`);
+                } catch (err) {
+                    console.error('Помилка імпорту JSON:', err);
+                    showToast('Не вдалося прочитати файл JSON');
+                } finally {
+                    importJsonInput.value = '';
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        // Слухачі подій
+        clientNameInput.addEventListener('input', (e) => {
+            renderClientAutocomplete(e.target.value);
+        });
+
+        clientNameInput.addEventListener('focus', (e) => {
+            if (e.target.value.trim()) {
+                renderClientAutocomplete(e.target.value);
+            }
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!clientNameInput.contains(e.target) && !clientAutocompleteList.contains(e.target)) {
+                hideAutocomplete();
+            }
+        });
+
+        weightKgInput.addEventListener('input', () => {
+            manualSumOverride = false;
+            autoCalcBadge.textContent = 'авто';
+            autoCalculateSum();
+        });
+
+        pricePerKgInput.addEventListener('input', () => {
+            manualSumOverride = false;
+            autoCalcBadge.textContent = 'авто';
+            autoCalculateSum();
+        });
+
+        totalSumInput.addEventListener('input', () => {
+            manualSumOverride = true;
+            autoCalcBadge.textContent = 'вручну';
+        });
+
+        document.querySelectorAll('.status-choice-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                orderStatusInput.value = btn.dataset.status;
+                updateStatusChoiceButtons();
+            });
+        });
+
+        document.querySelectorAll('.filter-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                activeFilter = btn.dataset.filter;
+                renderAll();
+            });
+        });
+
+        document.querySelectorAll('.date-filter-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                activeDateFilter = btn.dataset.dateFilter;
+                renderAll();
+            });
+        });
+
+        searchInput.addEventListener('input', (e) => {
+            searchQuery = e.target.value;
+            renderTable();
+        });
+
+        clientSearchInput.addEventListener('input', (e) => {
+            clientSearchQuery = e.target.value;
+            renderClients();
+        });
+
+        tabOrders.addEventListener('click', () => switchTab('orders'));
+        tabClients.addEventListener('click', () => switchTab('clients'));
+
+        btnCancelEdit.addEventListener('click', resetForm);
+        btnExportCsv.addEventListener('click', exportToCsv);
+        btnExportJson.addEventListener('click', exportToJson);
+        importJsonInput.addEventListener('change', handleImportJson);
+
+        // Оновлення загальної партії та негайний перерахунок "доступно до замовлення"
+        totalBatchInput.addEventListener('input', (e) => {
+            const val = parseInt(e.target.value, 10);
+            totalBatch = Number.isFinite(val) && val >= 0 ? val : 0;
+            saveTotalBatch();
+            renderStats();
+        });
+
+        btnConfirmDelete.addEventListener('click', () => {
+            if (pendingDeleteId) {
+                const delId = pendingDeleteId;
+                orders = orders.filter(o => o.id !== delId);
+                saveOrders();
+                deleteOrderFromCloud(delId);
+                renderAll();
+                showToast('Замовлення видалено');
+            }
+            closeDeleteModal();
+        });
+
+        deleteModal.addEventListener('click', (e) => {
+            if (e.target === deleteModal) closeDeleteModal();
+        });
+
+        // Очищення всієї історії замовлень
+        btnClearHistory.addEventListener('click', () => {
+            if (orders.length === 0) {
+                showToast('Історія вже порожня');
+                return;
+            }
+            clearHistoryModal.classList.remove('hidden');
+        });
+
+        btnCancelClearHistory.addEventListener('click', () => {
+            clearHistoryModal.classList.add('hidden');
+        });
+
+        btnConfirmClearHistory.addEventListener('click', () => {
+            const oldIds = orders.map(o => o.id);
+            orders = [];
+            saveOrders();
+            oldIds.forEach(id => deleteOrderFromCloud(id));
+            resetForm();
+            renderAll();
+            clearHistoryModal.classList.add('hidden');
+            showToast('Історію замовлень очищено');
+        });
+
+        clearHistoryModal.addEventListener('click', (e) => {
+            if (e.target === clearHistoryModal) clearHistoryModal.classList.add('hidden');
+        });
+
+        // Збереження нового або відредагованого замовлення
+        orderForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const clientName = clientNameInput.value.trim();
+            if (!clientName) {
+                clientNameInput.focus();
+                return;
+            }
+
+            const clientPhone = clientPhoneInput.value.trim();
+            const qtyPcs = parseInt(qtyPcsInput.value, 10) || 0;
+            const weightKg = parseFloat(weightKgInput.value) || 0;
+            const pricePerKg = parseFloat(pricePerKgInput.value) || DEFAULT_PRICE;
+            const totalSum = totalSumInput.value !== ''
+                ? parseFloat(totalSumInput.value) || 0
+                : Math.round(weightKg * pricePerKg * 100) / 100;
+            const status = orderStatusInput.value || 'Видано';
+            const editId = editIdInput.value;
+
+            if (editId) {
+                const idx = orders.findIndex(o => o.id === editId);
+                if (idx !== -1) {
+                    orders[idx] = {
+                        ...orders[idx],
+                        clientName,
+                        clientPhone,
+                        qtyPcs,
+                        weightKg,
+                        pricePerKg,
+                        totalSum,
+                        status
+                    };
+                    saveOrderToCloud(orders[idx]);
+                    showToast('Зміни збережено');
+                }
+            } else {
+                const newOrder = {
+                    id: 'ord-' + Date.now(),
+                    clientName,
+                    clientPhone,
+                    qtyPcs,
+                    weightKg,
+                    pricePerKg,
+                    totalSum,
+                    status,
+                    createdAt: new Date().toISOString()
+                };
+                orders.unshift(newOrder);
+                saveOrderToCloud(newOrder);
+                showToast(`Додано замовлення для «${clientName}»`);
+            }
+
+            saveOrders();
+            resetForm();
+            renderAll();
+        });
+
+        // Ініціалізація
+        loadOrders();
+        loadTotalBatch();
+        renderAll();
+        initCloudSync();
+    </script>
+</body>
+</html>
